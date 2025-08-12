@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Micro-Certify — Demo</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<style>
+    :root {
+  --bg:#f6f8fb; --card:#fff; --accent:#2563eb; --muted:#6b7280;
+  --radius:12px;
+  font-family: Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:#0f172a; min-height:100vh;
+  display:flex; flex-direction:column;
+}
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:1rem 1.25rem; background:#fff;
+  border-bottom:1px solid #e6eef8;
+}
+.topbar h1{margin:0; font-size:1.1rem}
+.topbar .user input{
+  padding:.5rem .75rem; border-radius:8px; border:1px solid #dbe7ff;
+  min-width:220px;
+}
+
+.container{
+  display:grid; grid-template-columns: 1fr 320px; gap:1rem; padding:1rem;
+  width:100%; max-width:1100px; margin:1rem auto;
+}
+
+.grid{ display:grid; grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); gap:1rem; }
+
+.card{
+  background:var(--card); padding:1rem; border-radius:var(--radius);
+  box-shadow:0 8px 24px rgba(21,32,69,0.05); border:1px solid #eef4ff;
+}
+
+.lesson-title{ font-weight:600; margin-bottom:.5rem; }
+.lesson-meta{ font-size:.85rem; color:var(--muted); margin-bottom:.5rem; }
+
+.btn{
+  background:var(--accent); color:#fff; border:none; padding:.6rem .9rem; border-radius:10px;
+  cursor:pointer; font-weight:600;
+}
+.btn:disabled{ opacity:.6; cursor:not-allowed; }
+.hidden{ display:none; }
+
+#progressPanel .card{ margin-bottom:.75rem; }
+
+.modal{
+  position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+  background:rgba(4,10,30,0.45); padding:1rem; visibility:hidden; opacity:0;
+  transition:opacity .18s ease, visibility .18s;
+}
+.modal[aria-hidden="false"]{ visibility:visible; opacity:1; }
+.modal-content{
+  width:100%; max-width:900px; background:var(--card); border-radius:14px; padding:1.25rem;
+  position:relative; max-height:86vh; overflow:auto;
+}
+.close-btn{
+  position:absolute; right:1rem; top:1rem; border:none; background:transparent; font-size:1.05rem; cursor:pointer;
+}
+.quiz .question{ margin:1rem 0; padding:0.75rem; border-radius:10px; background:#fbfdff; border:1px solid #eef7ff; }
+.option{ display:block; margin:.4rem 0; padding:.4rem .6rem; cursor:pointer; border-radius:8px; border:1px solid transparent; }
+.option input{ margin-right:.5rem; }
+.option:hover{ background:#f1f7ff; }
+
+.footer{ text-align:center; padding:1rem; color:var(--muted); font-size:.9rem; margin-top:auto; }
+
+@media (max-width:900px){
+  .container{ grid-template-columns: 1fr; padding:0.75rem; }
+  #progressPanel{ order:2; }
+}
+.sr-only{ position:absolute !important; height:1px;width:1px;overflow:hidden;clip:rect(1px,1px,1px,1px);white-space:nowrap }
+
+
+</style>
+<body>
+  <header class="topbar">
+    <h1>Micro-Certify (Demo)</h1>
+    <div class="user">
+      <label for="userName" class="sr-only">Your name</label>
+      <input id="userName" placeholder="Your name (for certificate)" />
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="lessonsSection">
+      <h2>Lessons</h2>
+      <div id="lessonsList" class="grid"></div>
+    </section>
+
+    <aside id="progressPanel">
+      <h3>Your Progress</h3>
+      <div id="progressList"></div>
+    </aside>
+  </main>
+
+  <div id="lessonModal" class="modal" aria-hidden="true" role="dialog">
+    <div class="modal-content">
+      <button class="close-btn" id="closeModal">✖</button>
+      <h2 id="lessonTitle"></h2>
+      <p id="lessonDescription"></p>
+      <div id="lessonMedia"></div>
+      <div id="quizArea" class="quiz"></div>
+      <div class="modal-actions">
+        <button id="startQuizBtn" class="btn">Start Quiz</button>
+        <button id="downloadCertBtn" class="btn hidden">Download Certificate</button>
+      </div>
+
+    </div>
+        <div class="modal-actions">
+          <button id="startQuizBtn" class="btn">Start Quiz</button>
+            <button id="downloadCertBtn" class="btn hidden">Download Certificate</button>  
+  </div>
+
+  <footer class="footer">
+    <small>Demo platform — not production. Certificates are generated locally for demo purposes.</small>
+  </footer>
+
+  <script>
+
+    (() => {
+  const lessons = [
+    {
+      id: 'excel-basic',
+      title: 'Excel Basics: Formulas & Shortcuts',
+      description: 'Intro to formulas, autofill, and essential shortcuts.',
+      content: '<p>Learn SUM, AVERAGE, autofill and a few keyboard shortcuts.</p>',
+      duration: 5,
+      quiz: {
+        passingScore: 70,
+        questions: [
+          { id: 'q1', text: 'Which formula sums a range?', score: 1, options: [
+            {id:'a', text:'=SUM(A1:A5)', correct:true},
+            {id:'b', text:'=ADD(A1:A5)', correct:false}
+          ]},
+          { id: 'q2', text: 'What does autofill do?', score: 1, options: [
+            {id:'a', text:'Copy patterns across cells', correct:true},
+            {id:'b', text:'Deletes duplicates', correct:false}
+          ]},
+          { id: 'q3', text: 'Shortcut to save workbook?', score: 1, options: [
+            {id:'a', text:'Ctrl + S', correct:true},
+            {id:'b', text:'Ctrl + Shift + X', correct:false}
+          ]}
+        ]
+      }
+    },
+    {
+      id: 'js-dom',
+      title: 'JavaScript DOM Essentials',
+      description: 'Guide to selecting and manipulating DOM elements.',
+      content: '<p>querySelector, event listeners, and basic DOM updates.</p>',
+      duration: 7,
+      quiz: {
+        passingScore: 70,
+        questions: [
+          { id:'q1', text:'Which method selects a single element?', score:1, options:[
+            {id:'a', text:'document.querySelector()', correct:true},
+            {id:'b', text:'document.querySelectorAll()', correct:false}
+          ]},
+          { id:'q2', text:'Which event listens for clicks?', score:1, options:[
+            {id:'a', text:'click', correct:true},
+            {id:'b', text:'hover', correct:false}
+          ]}
+        ]
+      }
+    }
+  ];
+
+  const lessonsList = document.getElementById('lessonsList');
+  const progressList = document.getElementById('progressList');
+  const lessonModal = document.getElementById('lessonModal');
+  const lessonTitle = document.getElementById('lessonTitle');
+  const lessonDescription = document.getElementById('lessonDescription');
+  const lessonMedia = document.getElementById('lessonMedia');
+  const quizArea = document.getElementById('quizArea');
+  const startQuizBtn = document.getElementById('startQuizBtn');
+  const downloadCertBtn = document.getElementById('downloadCertBtn');
+  const closeModal = document.getElementById('closeModal');
+  const userNameInput = document.getElementById('userName');
+
+  const KEY = 'microcert_progress';
+  const NAME_KEY = 'microcert_name';
+
+  let currentLesson = null;
+
+  function loadProgress(){ return JSON.parse(localStorage.getItem(KEY) || '{}'); }
+  function saveProgress(p){ localStorage.setItem(KEY, JSON.stringify(p)); }
+
+  function renderLessons(){
+    lessonsList.innerHTML = lessons.map(ls => `
+      <div class="card">
+        <div class="lesson-title">${ls.title}</div>
+        <div class="lesson-meta">${ls.duration} min • ${ls.quiz.questions.length} Qs</div>
+        <div>${ls.description}</div>
+        <div style="margin-top:.75rem">
+          <button class="btn" data-id="${ls.id}">Open</button>
+        </div>
+      </div>
+    `).join('');
+
+    lessonsList.querySelectorAll('button[data-id]').forEach(btn=>{
+      btn.addEventListener('click', () => openLesson(btn.dataset.id));
+    });
+  }
+
+  function renderProgress(){
+    const p = loadProgress();
+    progressList.innerHTML = lessons.map(ls => {
+      const status = p[ls.id] ? (p[ls.id].passed ? '✅ Passed' : '❌ Not passed') : 'Not attempted';
+      const score = p[ls.id] ? `Score: ${p[ls.id].score}%` : '';
+      return `
+        <div class="card">
+          <strong>${ls.title}</strong>
+          <div style="color:#475569">${status}</div>
+          <div style="font-size:.85rem;margin-top:.4rem;color:var(--muted)">${score}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openLesson(id){
+    currentLesson = lessons.find(l=>l.id===id);
+    if(!currentLesson) return;
+    lessonTitle.textContent = currentLesson.title;
+    lessonDescription.innerHTML = currentLesson.content;
+    lessonMedia.innerHTML = `<div style="color:var(--muted)">[Video placeholder]</div>`;
+    quizArea.innerHTML = '';
+    startQuizBtn.classList.remove('hidden');
+    downloadCertBtn.classList.add('hidden');
+    if(loadProgress()[id]?.passed) downloadCertBtn.classList.remove('hidden');
+    lessonModal.setAttribute('aria-hidden','false');
+  }
+
+  function startQuiz(){
+    quizArea.innerHTML = '';
+    const form = document.createElement('form');
+    form.id = 'quizForm';
+    const questions = [...currentLesson.quiz.questions].sort(()=>Math.random()-0.5);
+    questions.forEach((q, idx) => {
+      const div = document.createElement('div');
+      div.className = 'question';
+      div.innerHTML = `<div><strong>Q${idx+1}.</strong> ${q.text}</div>`;
+      q.options.forEach(opt => {
+        div.innerHTML += `<label class="option"><input type="radio" name="${q.id}" value="${opt.id}" required> ${opt.text}</label>`;
+      });
+      form.appendChild(div);
+    });
+    form.innerHTML += `<button class="btn" type="submit">Submit</button>`;
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      gradeQuiz(new FormData(form));
+    });
+    quizArea.appendChild(form);
+  }
+
+  function gradeQuiz(fd){
+    let score = 0, total = 0;
+    currentLesson.quiz.questions.forEach(q=>{
+      total += q.score;
+      const ans = fd.get(q.id);
+      if(q.options.find(o=>o.id===ans && o.correct)) score += q.score;
+    });
+    const pct = Math.round((score/total)*100);
+    const pass = pct >= currentLesson.quiz.passingScore;
+    const p = loadProgress();
+    p[currentLesson.id] = { score:pct, passed:pass, at:new Date().toISOString() };
+    saveProgress(p);
+    quizArea.innerHTML = `<div class="card"><strong>Result:</strong> ${pct}% — ${pass?'Passed ✅':'Failed ❌'}</div>`;
+    startQuizBtn.classList.add('hidden');
+    if(pass) downloadCertBtn.classList.remove('hidden');
+    renderProgress();
+  }
+
+  function generateCertificate(){
+    const name = userNameInput.value.trim();
+    if(!name) return alert('Enter your name.');
+    localStorage.setItem(NAME_KEY, name);
+    const attempt = loadProgress()[currentLesson.id];
+    if(!attempt?.passed) return alert('You must pass first.');
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit:'pt', format:'a4' });
+    doc.setFillColor(255,255,255);
+    doc.rect(0,0,595,842,'F');
+    doc.setDrawColor(0);
+    doc.setLineWidth(4);
+    doc.rect(20,20,555,802);
+
+    doc.setFontSize(30).setTextColor(37,99,235);
+    doc.text('Certificate of Completion', 297, 150, {align:'center'});
+    doc.setFontSize(16).setTextColor(0);
+    doc.text('This certifies that', 297, 200, {align:'center'});
+    doc.setFontSize(24).text(name, 297, 240, {align:'center'});
+    doc.setFontSize(14).text(`has completed "${currentLesson.title}"`, 297, 280, {align:'center'});
+    doc.text(`Score: ${attempt.score}%  •  Date: ${new Date(attempt.at).toLocaleDateString()}`, 297, 310, {align:'center'});
+    doc.text('Instructor Signature', 450, 700);
+    doc.line(400, 705, 550, 705);
+
+    doc.save(`${name.replace(/\s+/g,'_')}_${currentLesson.id}.pdf`);
+  }
+
+  closeModal.addEventListener('click', ()=>lessonModal.setAttribute('aria-hidden','true'));
+  startQuizBtn.addEventListener('click', startQuiz);
+  downloadCertBtn.addEventListener('click', generateCertificate);
+  lessonModal.addEventListener('click', e => { if(e.target===lessonModal) closeModal.click(); });
+  userNameInput.value = localStorage.getItem(NAME_KEY) || '';
+
+  renderLessons();
+  renderProgress();
+})();
+
+  </script>
+</body>
+</html>
